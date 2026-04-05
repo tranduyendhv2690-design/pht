@@ -1,0 +1,1048 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2022.7">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+    span.s1 {font: 12.0px 'PingFang SC'}
+    span.s2 {font: 12.0px 'Lucida Grande'}
+    span.s3 {font: 12.0px 'Hiragino Sans'}
+  </style>
+</head>
+<body>
+<p class="p1">import React, { useState, useEffect, useCallback, useRef } from 'react';</p>
+<p class="p1">import { initializeApp } from 'firebase/app';</p>
+<p class="p1">import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';</p>
+<p class="p1">import { getFirestore, collection, doc, setDoc, onSnapshot, getDocs } from 'firebase/firestore';</p>
+<p class="p1">import { AlertCircle, CheckCircle2, User, Users, Activity, AlertTriangle, ChevronRight, Award, LogOut, Eye } from 'lucide-react';</p>
+<p class="p2"><br></p>
+<p class="p1">// --- FIREBASE SETUP ---</p>
+<p class="p1">const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};</p>
+<p class="p1">const app = initializeApp(firebaseConfig);</p>
+<p class="p1">const auth = getAuth(app);</p>
+<p class="p1">const db = getFirestore(app);</p>
+<p class="p1">const appId = typeof __app_id !== 'undefined' ? __app_id : 'halogen-lesson';</p>
+<p class="p2"><br></p>
+<p class="p1">// --- CONSTANTS &amp; CORRECT ANSWERS ---</p>
+<p class="p1">const CORRECT_ANSWERS = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Stage 1</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_sort1: ['Bật đèn cồn.', 'Nung nóng dây sắt.', 'Đưa nhanh vào bình đựng khí Chlorine.'],</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_phenomenon: ['khói nâu đỏ', 'khói màu nâu đỏ', 'sáng chói', 'cháy sáng'], // Chấp nhận các từ khoá</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq1_cFe: '2', s1_eq1_oxFe: '0', s1_eq1_rFe: 'khử',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq1_cCl2: '3', s1_eq1_oxCl2: '0', s1_eq1_rCl2: 'oxi hoá',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq1_cFeCl3: '2', s1_eq1_p: 'FeCl3', s1_eq1_poxFe: '+3', s1_eq1_poxCl: '-1',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq2_cNa: '2', s1_eq2_oxNa: '0', s1_eq2_rNa: 'khử',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq2_cCl2: '1', s1_eq2_oxCl2: '0', s1_eq2_rCl2: 'oxi hoá', // 1 hoặc rỗng</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq2_cNaCl: '2', s1_eq2_p: 'NaCl', s1_eq2_poxNa: '+1', s1_eq2_poxCl: '-1',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq3_cFe: '1', s1_eq3_oxFe: '0', s1_eq3_rFe: 'khử',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq3_cI2: '1', s1_eq3_oxI2: '0', s1_eq3_rI2: 'oxi hoá',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_eq3_cFeI2: '1', s1_eq3_p: 'FeI2', s1_eq3_poxFe: '+2', s1_eq3_poxI: '-1',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s1_conclusion: 'oxi hoá',</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Stage 2</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_trend1: 'giảm dần', s2_trend2: 'giảm dần', s2_trend3: 'giảm dần',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_matchF2_cond: 'Phản ứng ngay ở nhiệt độ phòng và trong bóng tối', s2_matchF2_phen: 'Nổ mạnh',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_matchCl2_cond: 'Ánh sáng hoặc nhiệt độ', s2_matchCl2_phen: 'Gây nổ',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_matchBr2_cond: 'gần 200°C xúc tác Pt', s2_matchBr2_phen: 'Không gây nổ', // Chú ý: trong thực tế Br2 đun nóng, Pt là cho I2. Sửa lại theo đề bài.</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_matchI2_cond: 'gần 300°C xúc tác Pt', s2_matchI2_phen: 'Thuận nghịch',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s2_conclusion1: 'giảm dần', s2_conclusion2: 'tính oxi hoá',</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Stage 3</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_sort1: ['Gắn mẩu giấy màu ẩm vào dây kim loại gắn với nút đậy bình tam giác.', 'Đưa mẩu giấy quỳ vào bình tam giác chứa khí chlorine.'],</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_phenomenon: ['mất màu'],</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_eq1_cCl2: '1', s3_eq1_oxCl2: '0', s3_eq1_cH2O: '1', s3_eq1_p1: 'HCl', s3_eq1_p2: 'HClO', s3_eq1_poxCl_1: '-1', s3_eq1_poxCl_2: '+1',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_eq1_role: 'vừa oxi hoá vừa khử',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_eq2_cF2: '2', s3_eq2_cH2O: '2', s3_eq2_p1: '4HF', s3_eq2_p2: 'O2',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_eq3_no: 'không xảy ra',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>s3_math: '400'</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const REQUIRED_FIELDS = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>1: ['s1_phenomenon', 's1_eq1_p', 's1_eq1_poxFe', 's1_eq1_poxCl', 's1_eq1_rFe', 's1_eq1_rCl2', 's1_conclusion'],</p>
+<p class="p1"><span class="Apple-converted-space">  </span>2: ['s2_trend1', 's2_trend2', 's2_trend3', 's2_matchF2_cond', 's2_matchF2_phen', 's2_conclusion1', 's2_conclusion2'],</p>
+<p class="p1"><span class="Apple-converted-space">  </span>3: ['s3_phenomenon', 's3_eq1_p1', 's3_eq1_p2', 's3_eq1_poxCl_1', 's3_eq1_poxCl_2', 's3_eq1_role', 's3_eq2_p1', 's3_eq2_p2', 's3_eq3_no', 's3_math']</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- HELPER COMPONENTS ---</p>
+<p class="p2"><br></p>
+<p class="p1">const Modal = ({ isOpen, title, message, onClose }) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (!isOpen) return null;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 px-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-fade-in-up"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex items-center space-x-3 text-red-500 mb-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;AlertTriangle size={28} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="text-xl font-bold"&gt;{title}&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;p className="text-gray-700 mb-6"&gt;{message}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;button onClick={onClose} className="w-full bg-red-500 text-white py-2 rounded-lg font-semibold hover:bg-red-600 transition"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>Đã hiểu</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const Confetti = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [particles, setParticles] = useState([]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const colors = ['#fce18a', '#ff726d', '#b48def', '#f4306d'];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const newParticles = Array.from({ length: 100 }).map((_, i) =&gt; ({</p>
+<p class="p1"><span class="Apple-converted-space">      </span>id: i,</p>
+<p class="p1"><span class="Apple-converted-space">      </span>x: Math.random() * 100,</p>
+<p class="p1"><span class="Apple-converted-space">      </span>y: -20 - Math.random() * 50,</p>
+<p class="p1"><span class="Apple-converted-space">      </span>rotation: Math.random() * 360,</p>
+<p class="p1"><span class="Apple-converted-space">      </span>color: colors[Math.floor(Math.random() * colors.length)],</p>
+<p class="p1"><span class="Apple-converted-space">      </span>delay: Math.random() * 2,</p>
+<p class="p1"><span class="Apple-converted-space">      </span>duration: 2 + Math.random() * 3</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setParticles(newParticles);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, []);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="fixed inset-0 pointer-events-none z-50 overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{particles.map(p =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div</p>
+<p class="p1"><span class="Apple-converted-space">          </span>key={p.id}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>className="absolute w-3 h-3 rounded-sm"</p>
+<p class="p1"><span class="Apple-converted-space">          </span>style={{</p>
+<p class="p1"><span class="Apple-converted-space">            </span>left: `${p.x}%`, top: `${p.y}%`, backgroundColor: p.color,</p>
+<p class="p1"><span class="Apple-converted-space">            </span>transform: `rotate(${p.rotation}deg)`,</p>
+<p class="p1"><span class="Apple-converted-space">            </span>animation: `fall ${p.duration}s ${p.delay}s linear forwards`</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;style&gt;{`</p>
+<p class="p1"><span class="Apple-converted-space">        </span>@keyframes fall {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>to { transform: translateY(150vh) rotate(720deg); }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>`}&lt;/style&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- MAIN APP COMPONENT ---</p>
+<p class="p1">export default function App() {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [user, setUser] = useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [role, setRole] = useState(null); // 'student' or 'teacher'</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [studentName, setStudentName] = useState('');</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const initAuth = async () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if (typeof __initial_auth_token !== 'undefined' &amp;&amp; __initial_auth_token) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>await signInWithCustomToken(auth, __initial_auth_token);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>} else {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>await signInAnonymously(auth);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>} catch (error) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>console.error("Auth error:", error);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>initAuth();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const unsubscribe = onAuthStateChanged(auth, (u) =&gt; setUser(u));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; unsubscribe();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, []);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (!user) return &lt;div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-500"&gt;Đang kết nối hệ thống...&lt;/div&gt;;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (!role) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Activity className="text-blue-600" size={40} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h1 className="text-3xl font-bold text-gray-800 mb-2"&gt;Bài 21: Nhóm Halogen&lt;/h1&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p className="text-gray-500 mb-8"&gt;Vui lòng chọn vai trò của bạn để bắt đầu&lt;/p&gt;</p>
+<p class="p2"><span class="Apple-converted-space">          </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>onClick={() =&gt; setRole('student')}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>className="w-full group flex items-center justify-between p-4 border-2 border-blue-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex items-center space-x-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="bg-blue-100 p-3 rounded-lg text-blue-600 group-hover:bg-blue-500 group-hover:text-white transition-colors"&gt;&lt;User size={24}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span className="text-lg font-semibold text-gray-700"&gt;Tôi là Học Sinh&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;ChevronRight className="text-gray-400 group-hover:text-blue-500" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>onClick={() =&gt; setRole('teacher')}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>className="w-full group flex items-center justify-between p-4 border-2 border-purple-200 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex items-center space-x-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="bg-purple-100 p-3 rounded-lg text-purple-600 group-hover:bg-purple-500 group-hover:text-white transition-colors"&gt;&lt;Users size={24}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span className="text-lg font-semibold text-gray-700"&gt;Tôi là Giáo Viên&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;ChevronRight className="text-gray-400 group-hover:text-purple-500" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (role === 'student' &amp;&amp; !studentName) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return &lt;StudentLogin setStudentName={setStudentName} /&gt;;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (role === 'student') {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return &lt;StudentGame user={user} studentName={studentName} onLogout={() =&gt; {setRole(null); setStudentName('');}} /&gt;;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (role === 'teacher') {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return &lt;TeacherDashboard user={user} onLogout={() =&gt; setRole(null)} /&gt;;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">// --- STUDENT LOGIN ---</p>
+<p class="p1">function StudentLogin({ setStudentName }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [name, setName] = useState('');</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleSubmit = (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>e.preventDefault();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (name.trim().length &gt; 1) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setStudentName(name.trim());</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;h2 className="text-2xl font-bold text-center text-gray-800 mb-6"&gt;Nhập thông tin&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;form onSubmit={handleSubmit} className="space-y-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label className="block text-sm font-medium text-gray-700 mb-2"&gt;Họ và Tên của em là gì?&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>type="text"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>required</p>
+<p class="p1"><span class="Apple-converted-space">              </span>value={name}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>onChange={(e) =&gt; setName(e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-0 focus:border-green-500 text-lg transition-colors"</p>
+<p class="p1"><span class="Apple-converted-space">              </span>placeholder="VD: Nguyễn Văn A"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button type="submit" className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-green-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>Vào Học Ngay</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/form&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">// --- STUDENT GAME COMPONENT ---</p>
+<p class="p1">function StudentGame({ user, studentName, onLogout }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [stage, setStage] = useState(1);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [warnings, setWarnings] = useState(0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [answers, setAnswers] = useState({</p>
+<p class="p1"><span class="Apple-converted-space">    </span>s1_sort: ['Đưa nhanh vào bình đựng khí Chlorine.', 'Bật đèn cồn.', 'Nung nóng dây sắt.'], // Xáo trộn ban đầu</p>
+<p class="p1"><span class="Apple-converted-space">    </span>s3_sort: ['Đưa mẩu giấy quỳ vào bình tam giác chứa khí chlorine.', 'Gắn mẩu giấy màu ẩm vào dây kim loại gắn với nút đậy bình tam giác.']</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [modal, setModal] = useState({ isOpen: false, title: '', message: '' });</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const studentDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'students', user.uid);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Lưu dữ liệu lên Firebase</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const saveProgress = useCallback(async (currentStage, currentWarnings, currentAnswers, isComplete = false) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>await setDoc(studentDocRef, {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>name: studentName,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>stage: currentStage,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>warnings: currentWarnings,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>answers: currentAnswers,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>isComplete: isComplete,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>lastUpdated: new Date().toISOString()</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}, { merge: true });</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (error) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>console.error("Error saving:", error);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [studentDocRef, studentName]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Init data</p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>saveProgress(stage, warnings, answers);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, []);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Anti-cheat: Visibility change</p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const handleVisibilityChange = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (document.hidden &amp;&amp; stage &lt; 4) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setWarnings(prev =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const newWarnings = prev + 1;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>saveProgress(stage, newWarnings, answers);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>return newWarnings;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setModal({</p>
+<p class="p1"><span class="Apple-converted-space">          </span>isOpen: true,</p>
+<p class="p1"><span class="Apple-converted-space">          </span>title: 'Cảnh báo gian lận!',</p>
+<p class="p1"><span class="Apple-converted-space">          </span>message: 'Em vừa thoát khỏi màn hình bài tập. Hành động này đã được ghi nhận và gửi đến giáo viên.'</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>document.addEventListener("visibilitychange", handleVisibilityChange);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; document.removeEventListener("visibilitychange", handleVisibilityChange);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [stage, answers, saveProgress]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleInputChange = (key, value) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const newAnswers = { ...answers, [key]: value };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setAnswers(newAnswers);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleBlur = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>saveProgress(stage, warnings, answers);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const moveSortItem = (stageKey, index, direction) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const newList = [...answers[stageKey]];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (direction === 'up' &amp;&amp; index &gt; 0) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>[newList[index - 1], newList[index]] = [newList[index], newList[index - 1]];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} else if (direction === 'down' &amp;&amp; index &lt; newList.length - 1) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>[newList[index + 1], newList[index]] = [newList[index], newList[index + 1]];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const newAnswers = { ...answers, [stageKey]: newList };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setAnswers(newAnswers);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>saveProgress(stage, warnings, newAnswers);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const validateStage = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const required = REQUIRED_FIELDS[stage] || [];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const missing = required.filter(key =&gt; !answers[key] || answers[key].toString().trim() === '');</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (missing.length &gt; 0) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setModal({</p>
+<p class="p1"><span class="Apple-converted-space">        </span>isOpen: true,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>title: 'Chưa hoàn thành!',</p>
+<p class="p1"><span class="Apple-converted-space">        </span>message: 'Em cần điền đầy đủ tất cả các ô trống trước khi sang chặng tiếp theo.'</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return false;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleNextStage = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (validateStage()) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (stage &lt; 3) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setModal({</p>
+<p class="p1"><span class="Apple-converted-space">          </span>isOpen: true,</p>
+<p class="p1"><span class="Apple-converted-space">          </span>title: 'Tuyệt vời!',</p>
+<p class="p1"><span class="Apple-converted-space">          </span>message: `Chúc mừng em đã hoàn thành chặng ${stage}. Mời em tiếp tục khám phá chặng ${stage + 1}.`</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const nextStage = stage + 1;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setStage(nextStage);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>saveProgress(nextStage, warnings, answers);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>} else {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setStage(4); // Finish screen</p>
+<p class="p1"><span class="Apple-converted-space">        </span>saveProgress(4, warnings, answers, true);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen bg-gray-50 pb-20"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Header */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;header className="bg-white shadow-sm sticky top-0 z-40"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex items-center space-x-3"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{studentName.charAt(0).toUpperCase()}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p className="text-sm text-gray-500 leading-none"&gt;Học sinh&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p className="font-bold text-gray-800"&gt;{studentName}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex items-center space-x-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{warnings &gt; 0 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="flex items-center text-red-500 bg-red-50 px-3 py-1 rounded-full text-sm font-medium"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;AlertTriangle size={16} className="mr-1" /&gt; {warnings} cảnh báo</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="bg-indigo-100 text-indigo-800 px-4 py-1.5 rounded-full font-bold text-sm"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>Chặng {stage &gt; 3 ? 3 : stage} / 3</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={onLogout} className="text-gray-400 hover:text-red-500"&gt;&lt;LogOut size={20}/&gt;&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/header&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;main className="max-w-4xl mx-auto px-4 mt-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{stage === 1 &amp;&amp; &lt;Stage1 answers={answers} onChange={handleInputChange} onBlur={handleBlur} onMoveSort={(idx, dir) =&gt; moveSortItem('s1_sort', idx, dir)} /&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{stage === 2 &amp;&amp; &lt;Stage2 answers={answers} onChange={handleInputChange} onBlur={handleBlur} /&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{stage === 3 &amp;&amp; &lt;Stage3 answers={answers} onChange={handleInputChange} onBlur={handleBlur} onMoveSort={(idx, dir) =&gt; moveSortItem('s3_sort', idx, dir)} /&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{stage === 4 &amp;&amp; &lt;FinishScreen /&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{stage &lt; 4 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="mt-8 flex justify-end"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>onClick={handleNextStage}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all transform hover:scale-105"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{stage === 3 ? 'Nộp Bài (Finish)' : 'Hoàn thành chặng'}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/main&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;Modal isOpen={modal.isOpen} title={modal.title} message={modal.message} onClose={() =&gt; setModal({ ...modal, isOpen: false })} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{stage === 4 &amp;&amp; &lt;Confetti /&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">// --- STAGE COMPONENTS ---</p>
+<p class="p2"><br></p>
+<p class="p1">const InputNum = ({ val, onChange, onBlur, placeholder = "", width="w-10" }) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>type="text"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>value={val || ''}<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>onChange={e =&gt; onChange(e.target.value)}<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>placeholder={placeholder}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>className={`${width} text-center border-b-2 border-gray-300 focus:border-blue-500 outline-none bg-transparent py-1 text-sm font-semibold`}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>/&gt;</p>
+<p class="p1">);</p>
+<p class="p2"><br></p>
+<p class="p1">const Molecule = ({ name, topKey, bottomKey, cKey, answers, onChange, onBlur, showBottom = true, hasCoeff=true, topPlaceholder="oxh", botPlaceholder="vai trò" }) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div className="relative inline-flex flex-col items-center mx-2 group"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{/* Oxidation Number (Top) */}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{topKey &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="absolute -top-7 w-12 text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>type="text" value={answers[topKey] || ''} onChange={e =&gt; onChange(topKey, e.target.value)} onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>placeholder={topPlaceholder}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>className="w-full text-center border-b border-gray-300 focus:border-blue-500 outline-none text-xs text-red-600 font-bold bg-transparent"</p>
+<p class="p1"><span class="Apple-converted-space">        </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>)}</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="flex items-center text-xl font-bold my-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Coefficient */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{hasCoeff &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>type="text" value={answers[cKey] || ''} onChange={e =&gt; onChange(cKey, e.target.value)} onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>className="w-8 text-center text-blue-700 outline-none border-b-2 border-transparent focus:border-blue-300 bg-blue-50 rounded mr-1"</p>
+<p class="p1"><span class="Apple-converted-space">        </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;span&gt;{name}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>{/* Role (Bottom) */}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{showBottom &amp;&amp; bottomKey &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="absolute -bottom-8 w-20 text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>type="text" value={answers[bottomKey] || ''} onChange={e =&gt; onChange(bottomKey, e.target.value)} onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>placeholder={botPlaceholder}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>className="w-full text-center border-b border-gray-300 focus:border-blue-500 outline-none text-xs text-green-700 bg-transparent"</p>
+<p class="p1"><span class="Apple-converted-space">        </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;/div&gt;</p>
+<p class="p1">);</p>
+<p class="p2"><br></p>
+<p class="p2"><br></p>
+<p class="p1">function Stage1({ answers, onChange, onBlur, onMoveSort }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="space-y-8 animate-fade-in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;h2 className="text-2xl font-bold text-blue-800 mb-2"&gt;Chặng 1: Halogen tác dụng với kim loại&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;p className="text-gray-600 mb-6 font-medium"&gt;Thí nghiệm 1: Sắt tác dụng với Chlorine&lt;/p&gt;</p>
+<p class="p2"><span class="Apple-converted-space">        </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-blue-50 p-4 rounded-xl mb-6 flex items-start space-x-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 className="font-bold text-gray-700 mb-2"&gt;Dụng cụ &amp; Hoá chất:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;ul className="list-disc list-inside text-sm text-gray-600 space-y-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;li&gt;Đèn cồn, dây sắt uốn thành hình lò xo.&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;li&gt;Bình thu khí chlorine.&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/ul&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="w-32 h-24 bg-white border border-blue-200 rounded-lg flex items-center justify-center text-xs text-gray-400 p-2 text-center relative overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">             </span>{/* Fake image representation using SVG */}</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;svg viewBox="0 0 100 100" className="w-full h-full opacity-50"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{/* Bunsen burner base */}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;rect x="35" y="80" width="30" height="10" fill="#666" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;rect x="45" y="50" width="10" height="30" fill="#999" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{/* Flame */}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;path d="M50 20 Q60 40 50 50 Q40 40 50 20" fill="#ff9900" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{/* Iron wire */}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;path d="M70 10 Q80 20 70 30 Q60 40 70 50" fill="none" stroke="#333" strokeWidth="2" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;/svg&gt;</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;span className="absolute bottom-1 bg-white/80 px-1 rounded"&gt;Ảnh minh hoạ&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-3"&gt;1. Sắp xếp các bước tiến hành:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{answers.s1_sort.map((step, idx) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={idx} className="flex items-center bg-gray-50 p-3 rounded-lg border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="flex flex-col mr-3 space-y-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={() =&gt; onMoveSort(idx, 'up')} disabled={idx===0} className="p-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-30"&gt;<span class="s1">▲</span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={() =&gt; onMoveSort(idx, 'down')} disabled={idx===answers.s1_sort.length-1} className="p-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-30"&gt;<span class="s2">▼</span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span className="font-medium text-gray-700"&gt;{idx + 1}. {step}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-2"&gt;2. Dự đoán hiện tượng:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;textarea<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>value={answers.s1_phenomenon || ''} onChange={e =&gt; onChange('s1_phenomenon', e.target.value)} onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className="w-full p-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 outline-none resize-none" rows="2"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>placeholder="Ghi hiện tượng quan sát được..."</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;&lt;/textarea&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-10"&gt;3. Viết phương trình phản ứng (Điền hệ số, số oxi hoá, vai trò):&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex flex-wrap items-center justify-center gap-2 p-6 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Molecule name="Fe" topKey="s1_eq1_oxFe" bottomKey="s1_eq1_rFe" cKey="s1_eq1_cFe" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xl font-bold mx-2"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Molecule name={&lt;&gt;Cl&lt;sub&gt;2&lt;/sub&gt;&lt;/&gt;} topKey="s1_eq1_oxCl2" bottomKey="s1_eq1_rCl2" cKey="s1_eq1_cCl2" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xl font-bold mx-4"&gt;<span class="s2">→</span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s1_eq1_cFeCl3 || ''} onChange={e =&gt; onChange('s1_eq1_cFeCl3', e.target.value)} onBlur={onBlur} className="w-8 text-center text-blue-700 outline-none border-b-2 border-transparent focus:border-blue-300 bg-blue-50 rounded mr-1 text-xl font-bold" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;div className="relative flex flex-col items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className="absolute -top-7 flex space-x-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                     </span>&lt;input type="text" value={answers.s1_eq1_poxFe || ''} onChange={e =&gt; onChange('s1_eq1_poxFe', e.target.value)} onBlur={onBlur} placeholder="Fe" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                     </span>&lt;input type="text" value={answers.s1_eq1_poxCl || ''} onChange={e =&gt; onChange('s1_eq1_poxCl', e.target.value)} onBlur={onBlur} placeholder="Cl" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;input type="text" value={answers.s1_eq1_p || ''} onChange={e =&gt; onChange('s1_eq1_p', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm" className="text-xl font-bold text-center w-24 border-b-2 border-gray-300 focus:border-blue-500 bg-transparent outline-none mt-2" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* Luyện tập tương tác */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-6 bg-yellow-100 inline-block px-3 py-1 rounded text-yellow-800"&gt;Luyện tập tương tác&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-16"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{/* Pt 2 */}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex flex-wrap items-center justify-center gap-2 p-6 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Molecule name="Na" topKey="s1_eq2_oxNa" bottomKey="s1_eq2_rNa" cKey="s1_eq2_cNa" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-xl font-bold mx-2"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Molecule name={&lt;&gt;Cl&lt;sub&gt;2&lt;/sub&gt;&lt;/&gt;} topKey="s1_eq2_oxCl2" bottomKey="s1_eq2_rCl2" cKey="s1_eq2_cCl2" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-xl font-bold mx-4"&gt;<span class="s2">→</span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;input type="text" value={answers.s1_eq2_cNaCl || ''} onChange={e =&gt; onChange('s1_eq2_cNaCl', e.target.value)} onBlur={onBlur} className="w-8 text-center text-blue-700 outline-none border-b-2 border-transparent focus:border-blue-300 bg-blue-50 rounded mr-1 text-xl font-bold" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;div className="relative flex flex-col items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div className="absolute -top-7 flex space-x-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;input type="text" value={answers.s1_eq2_poxNa || ''} onChange={e =&gt; onChange('s1_eq2_poxNa', e.target.value)} onBlur={onBlur} placeholder="Na" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;input type="text" value={answers.s1_eq2_poxCl || ''} onChange={e =&gt; onChange('s1_eq2_poxCl', e.target.value)} onBlur={onBlur} placeholder="Cl" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s1_eq2_p || ''} onChange={e =&gt; onChange('s1_eq2_p', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm" className="text-xl font-bold text-center w-24 border-b-2 border-gray-300 focus:border-blue-500 bg-transparent outline-none mt-2" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>{/* Pt 3 */}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex flex-wrap items-center justify-center gap-2 p-6 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Molecule name="Fe" topKey="s1_eq3_oxFe" bottomKey="s1_eq3_rFe" cKey="s1_eq3_cFe" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-xl font-bold mx-2"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Molecule name={&lt;&gt;I&lt;sub&gt;2&lt;/sub&gt;&lt;/&gt;} topKey="s1_eq3_oxI2" bottomKey="s1_eq3_rI2" cKey="s1_eq3_cI2" answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-xl font-bold mx-4"&gt;<span class="s2">→</span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;input type="text" value={answers.s1_eq3_cFeI2 || ''} onChange={e =&gt; onChange('s1_eq3_cFeI2', e.target.value)} onBlur={onBlur} className="w-8 text-center text-blue-700 outline-none border-b-2 border-transparent focus:border-blue-300 bg-blue-50 rounded mr-1 text-xl font-bold" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;div className="relative flex flex-col items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div className="absolute -top-7 flex space-x-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;input type="text" value={answers.s1_eq3_poxFe || ''} onChange={e =&gt; onChange('s1_eq3_poxFe', e.target.value)} onBlur={onBlur} placeholder="Fe" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;input type="text" value={answers.s1_eq3_poxI || ''} onChange={e =&gt; onChange('s1_eq3_poxI', e.target.value)} onBlur={onBlur} placeholder="I" className="w-8 text-center border-b border-gray-300 text-xs text-red-600 bg-transparent" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s1_eq3_p || ''} onChange={e =&gt; onChange('s1_eq3_p', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm" className="text-xl font-bold text-center w-24 border-b-2 border-gray-300 focus:border-blue-500 bg-transparent outline-none mt-2" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mt-8 bg-blue-50 p-5 rounded-xl border border-blue-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-blue-800 mb-2"&gt;Kết luận:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p className="text-lg leading-relaxed"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>Các Halogen thể hiện tính chất<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>value={answers.s1_conclusion || ''}<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>onChange={e =&gt; onChange('s1_conclusion', e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>className="mx-2 p-1 rounded border border-gray-300 bg-white text-blue-700 font-bold outline-none"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value="oxi hoá"&gt;oxi hoá&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value="khử"&gt;khử&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>khi tham gia phản ứng hoá học với kim loại.</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">function Stage2({ answers, onChange, onBlur }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const matchOptionsCond = [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>"Phản ứng ngay ở nhiệt độ phòng và trong bóng tối",</p>
+<p class="p1"><span class="Apple-converted-space">    </span>"Ánh sáng hoặc nhiệt độ",</p>
+<p class="p1"><span class="Apple-converted-space">    </span>"gần 200°C xúc tác Pt",</p>
+<p class="p1"><span class="Apple-converted-space">    </span>"gần 300°C xúc tác Pt"</p>
+<p class="p1"><span class="Apple-converted-space">  </span>];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const matchOptionsPhen = ["Nổ mạnh", "Gây nổ", "Không gây nổ", "Thuận nghịch"];</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="space-y-8 animate-fade-in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;h2 className="text-2xl font-bold text-purple-800 mb-6"&gt;Chặng 2: Halogen tác dụng với hydrogen&lt;/h2&gt;</p>
+<p class="p2"><span class="Apple-converted-space">        </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-3"&gt;1. Tìm hiểu khả năng phản ứng qua năng lượng liên kết&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="overflow-x-auto mb-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;table className="min-w-full bg-white border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;thead&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;tr className="bg-gray-100"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="py-2 px-4 border-b text-left text-sm font-semibold text-gray-700"&gt;Liên kết&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="py-2 px-4 border-b text-left text-sm font-semibold text-gray-700"&gt;H-F&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="py-2 px-4 border-b text-left text-sm font-semibold text-gray-700"&gt;H-Cl&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="py-2 px-4 border-b text-left text-sm font-semibold text-gray-700"&gt;H-Br&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="py-2 px-4 border-b text-left text-sm font-semibold text-gray-700"&gt;H-I&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/thead&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;tbody&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;td className="py-2 px-4 border-b font-medium text-sm"&gt;Eb (kJ/mol)&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;td className="py-2 px-4 border-b text-sm"&gt;569&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;td className="py-2 px-4 border-b text-sm"&gt;432&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;td className="py-2 px-4 border-b text-sm"&gt;366&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;td className="py-2 px-4 border-b text-sm"&gt;299&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/tbody&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/table&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p2"><span class="Apple-converted-space">          </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-purple-50 p-4 rounded-xl space-y-3 leading-loose"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>Giá trị năng lượng liên kết từ HF đến HI<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;select value={answers.s2_trend1 || ''} onChange={e =&gt; onChange('s2_trend1', e.target.value)} className="mx-2 p-1 rounded border text-purple-700 font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;&lt;option value="tăng dần"&gt;tăng dần&lt;/option&gt;&lt;option value="giảm dần"&gt;giảm dần&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;br className="md:hidden" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{' =&gt; '} độ bền liên kết H-X</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;select value={answers.s2_trend2 || ''} onChange={e =&gt; onChange('s2_trend2', e.target.value)} className="mx-2 p-1 rounded border text-purple-700 font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;&lt;option value="tăng dần"&gt;tăng dần&lt;/option&gt;&lt;option value="giảm dần"&gt;giảm dần&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;br className="md:hidden" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{' =&gt; '} khả năng phản ứng của các Halogen</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;select value={answers.s2_trend3 || ''} onChange={e =&gt; onChange('s2_trend3', e.target.value)} className="mx-2 p-1 rounded border text-purple-700 font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;&lt;option value="tăng dần"&gt;tăng dần&lt;/option&gt;&lt;option value="giảm dần"&gt;giảm dần&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-4"&gt;2. Ghép nối Điều kiện &amp; Hiện tượng phản ứng&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{ id: 'F2', eq: &lt;&gt;H&lt;sub&gt;2&lt;/sub&gt; + F&lt;sub&gt;2&lt;/sub&gt; <span class="s2">→</span> 2HF&lt;/&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{ id: 'Cl2', eq: &lt;&gt;H&lt;sub&gt;2&lt;/sub&gt; + Cl&lt;sub&gt;2&lt;/sub&gt; <span class="s2">→</span> 2HCl&lt;/&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{ id: 'Br2', eq: &lt;&gt;H&lt;sub&gt;2&lt;/sub&gt; + Br&lt;sub&gt;2&lt;/sub&gt; <span class="s2">→</span> 2HBr&lt;/&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{ id: 'I2', eq: &lt;&gt;H&lt;sub&gt;2&lt;/sub&gt; + I&lt;sub&gt;2&lt;/sub&gt; <span class="s2">→</span> 2HI&lt;/&gt; }</p>
+<p class="p1"><span class="Apple-converted-space">            </span>].map(item =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={item.id} className="flex flex-col md:flex-row md:items-center bg-gray-50 p-4 rounded-xl border border-gray-200 gap-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="md:w-1/3 font-bold text-lg text-center md:text-left text-gray-800"&gt;{item.eq}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="md:w-1/3 flex flex-col"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;label className="text-xs text-gray-500 mb-1"&gt;Điều kiện&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;select value={answers[`s2_match${item.id}_cond`] || ''} onChange={e =&gt; onChange(`s2_match${item.id}_cond`, e.target.value)} className="p-2 border rounded-lg bg-white text-sm outline-none focus:border-purple-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;option value=""&gt;-- Chọn điều kiện --&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{matchOptionsCond.map((opt, i) =&gt; &lt;option key={i} value={opt}&gt;{opt}&lt;/option&gt;)}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="md:w-1/3 flex flex-col"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;label className="text-xs text-gray-500 mb-1"&gt;Hiện tượng / Mức độ&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;select value={answers[`s2_match${item.id}_phen`] || ''} onChange={e =&gt; onChange(`s2_match${item.id}_phen`, e.target.value)} className="p-2 border rounded-lg bg-white text-sm outline-none focus:border-purple-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;option value=""&gt;-- Chọn hiện tượng --&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{matchOptionsPhen.map((opt, i) =&gt; &lt;option key={i} value={opt}&gt;{opt}&lt;/option&gt;)}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mt-8 bg-purple-50 p-5 rounded-xl border border-purple-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-purple-800 mb-2"&gt;Kết luận:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p className="text-lg leading-relaxed"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>Từ F&lt;sub&gt;2&lt;/sub&gt; đến I&lt;sub&gt;2&lt;/sub&gt;, mức độ phản ứng của các Halogen với Hydrogen<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select value={answers.s2_conclusion1 || ''} onChange={e =&gt; onChange('s2_conclusion1', e.target.value)} className="mx-2 p-1 rounded border text-purple-700 font-bold outline-none"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;&lt;option value="tăng dần"&gt;tăng dần&lt;/option&gt;&lt;option value="giảm dần"&gt;giảm dần&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>, phù hợp với<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select value={answers.s2_conclusion2 || ''} onChange={e =&gt; onChange('s2_conclusion2', e.target.value)} className="mx-2 p-1 rounded border text-purple-700 font-bold outline-none"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;-- Chọn --&lt;/option&gt;&lt;option value="tính oxi hoá"&gt;tính oxi hoá&lt;/option&gt;&lt;option value="tính khử"&gt;tính khử&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;.</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">function Stage3({ answers, onChange, onBlur, onMoveSort }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="space-y-8 animate-fade-in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;h2 className="text-2xl font-bold text-teal-700 mb-2"&gt;Chặng 3: Halogen tác dụng với nước&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;p className="text-gray-600 mb-6 font-medium"&gt;Thí nghiệm 2: Tìm hiểu tính tẩy màu của khí chlorine ẩm&lt;/p&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-teal-50 p-4 rounded-xl mb-6 flex items-start space-x-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 className="font-bold text-gray-700 mb-2"&gt;Dụng cụ &amp; Hoá chất:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;ul className="list-disc list-inside text-sm text-gray-600 space-y-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;li&gt;Dây kim loại, giấy màu ẩm.&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;li&gt;Bình tam giác, nút cao su.&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;li&gt;Khí chlorine.&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/ul&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="w-32 h-24 bg-white border border-teal-200 rounded-lg flex items-center justify-center text-xs text-gray-400 relative overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;svg viewBox="0 0 100 100" className="w-full h-full opacity-50"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>{/* Flask */}</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;path d="M40 20 L40 40 L20 80 L80 80 L60 40 L60 20 Z" fill="none" stroke="#333" strokeWidth="2"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>{/* Stopper &amp; Wire */}</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;rect x="35" y="10" width="30" height="10" fill="#666" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;line x1="50" y1="20" x2="50" y2="60" stroke="#333" strokeWidth="2" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;rect x="45" y="60" width="10" height="15" fill="#ff9999" /&gt; {/* Moist paper */}</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;/svg&gt;</p>
+<p class="p1"><span class="Apple-converted-space">             </span>&lt;span className="absolute bottom-1 bg-white/80 px-1 rounded"&gt;Ảnh minh hoạ&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-3"&gt;1. Sắp xếp các bước tiến hành:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{answers.s3_sort.map((step, idx) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={idx} className="flex items-center bg-gray-50 p-3 rounded-lg border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="flex flex-col mr-3 space-y-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={() =&gt; onMoveSort(idx, 'up')} disabled={idx===0} className="p-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-30"&gt;<span class="s1">▲</span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={() =&gt; onMoveSort(idx, 'down')} disabled={idx===answers.s3_sort.length-1} className="p-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-30"&gt;<span class="s2">▼</span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span className="font-medium text-gray-700"&gt;{idx + 1}. {step}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-2"&gt;2. Nhận xét màu của mẩu giấy trước và sau khi vào bình:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;textarea<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>value={answers.s3_phenomenon || ''} onChange={e =&gt; onChange('s3_phenomenon', e.target.value)} onBlur={onBlur}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className="w-full p-3 border-2 border-gray-200 rounded-xl focus:border-teal-500 outline-none resize-none" rows="2"</p>
+<p class="p1"><span class="Apple-converted-space">            </span>placeholder="Mẩu giấy..."</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;&lt;/textarea&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-10"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-10"&gt;3. Viết phương trình phản ứng của Cl&lt;sub&gt;2&lt;/sub&gt; với nước:&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex flex-wrap items-center justify-center gap-2 p-6 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Molecule name={&lt;&gt;Cl&lt;sub&gt;2&lt;/sub&gt;&lt;/&gt;} topKey="s3_eq1_oxCl2" cKey="s3_eq1_cCl2" showBottom={false} answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xl font-bold mx-2"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Molecule name={&lt;&gt;H&lt;sub&gt;2&lt;/sub&gt;O&lt;/&gt;} cKey="s3_eq1_cH2O" showBottom={false} hasCoeff={true} answers={answers} onChange={onChange} onBlur={onBlur} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xl font-bold mx-4"&gt;<span class="s3">⇌</span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex flex-col items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex items-center space-x-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;div className="relative mt-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s3_eq1_poxCl_1 || ''} onChange={e =&gt; onChange('s3_eq1_poxCl_1', e.target.value)} onBlur={onBlur} placeholder="oxh Cl" className="absolute -top-6 left-0 w-full text-center text-xs text-red-600 bg-transparent border-b outline-none"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s3_eq1_p1 || ''} onChange={e =&gt; onChange('s3_eq1_p1', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm 1" className="w-24 text-center font-bold text-lg border-b-2 bg-transparent outline-none focus:border-teal-500" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;span className="font-bold mt-6"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;div className="relative mt-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s3_eq1_poxCl_2 || ''} onChange={e =&gt; onChange('s3_eq1_poxCl_2', e.target.value)} onBlur={onBlur} placeholder="oxh Cl" className="absolute -top-6 left-0 w-full text-center text-xs text-red-600 bg-transparent border-b outline-none"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="text" value={answers.s3_eq1_p2 || ''} onChange={e =&gt; onChange('s3_eq1_p2', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm 2" className="w-24 text-center font-bold text-lg border-b-2 bg-transparent outline-none focus:border-teal-500" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="mt-4 flex items-center bg-teal-50 p-3 rounded-lg"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="font-bold mr-2 text-gray-700"&gt;Vai trò của Cl&lt;sub&gt;2&lt;/sub&gt; trong phản ứng:&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;input type="text" value={answers.s3_eq1_role || ''} onChange={e =&gt; onChange('s3_eq1_role', e.target.value)} onBlur={onBlur} className="flex-1 bg-transparent border-b border-gray-400 outline-none text-teal-800 font-bold px-2" placeholder="Nhập vai trò..." /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="mb-10"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-gray-800 mb-6 bg-yellow-100 inline-block px-3 py-1 rounded text-yellow-800"&gt;Luyện tập tương tác&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="space-y-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex items-center p-4 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s3_eq2_cF2 || ''} onChange={e =&gt; onChange('s3_eq2_cF2', e.target.value)} onBlur={onBlur} className="w-8 text-center text-blue-700 bg-blue-50 border-b-2 border-transparent focus:border-blue-300 rounded outline-none font-bold mr-1"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;span className="text-lg font-bold mr-2"&gt;F&lt;sub&gt;2&lt;/sub&gt;&lt;/span&gt; +<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s3_eq2_cH2O || ''} onChange={e =&gt; onChange('s3_eq2_cH2O', e.target.value)} onBlur={onBlur} className="w-8 text-center text-blue-700 bg-blue-50 border-b-2 border-transparent focus:border-blue-300 rounded outline-none font-bold mx-1 ml-2"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;span className="text-lg font-bold mr-4"&gt;H&lt;sub&gt;2&lt;/sub&gt;O&lt;/span&gt; <span class="s2">→</span><span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s3_eq2_p1 || ''} onChange={e =&gt; onChange('s3_eq2_p1', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm 1 (có hệ số)" className="mx-2 w-36 text-center border-b-2 outline-none font-bold bg-transparent focus:border-teal-500"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;span className="font-bold"&gt;+&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s3_eq2_p2 || ''} onChange={e =&gt; onChange('s3_eq2_p2', e.target.value)} onBlur={onBlur} placeholder="Sản phẩm 2" className="mx-2 w-24 text-center border-b-2 outline-none font-bold bg-transparent focus:border-teal-500"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex items-center p-4 bg-gray-50 rounded-xl border border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;span className="text-lg font-bold mr-2"&gt;I&lt;sub&gt;2&lt;/sub&gt;&lt;/span&gt; + &lt;span className="text-lg font-bold ml-2 mr-4"&gt;H&lt;sub&gt;2&lt;/sub&gt;O&lt;/span&gt; <span class="s2">→</span></p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;input type="text" value={answers.s3_eq3_no || ''} onChange={e =&gt; onChange('s3_eq3_no', e.target.value)} onBlur={onBlur} placeholder="Hiện tượng" className="mx-2 flex-1 text-center border-b-2 outline-none font-bold bg-transparent focus:border-teal-500 text-red-600"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-orange-50 p-6 rounded-xl border border-orange-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 className="font-bold text-orange-800 mb-2"&gt;Bài tập trả lời ngắn vận dụng thực tế&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p className="text-gray-700 mb-4"&gt;Một nhà máy nước sử dụng 5 mg Cl&lt;sub&gt;2&lt;/sub&gt; để khử trùng 1 L nước sinh hoạt. Tính khối lượng Cl&lt;sub&gt;2&lt;/sub&gt; (kg) nhà máy cần dùng để khử trùng 80 000 m³ nước sinh hoạt.&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="flex items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="font-bold mr-3"&gt;Đáp án:&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;input type="number" value={answers.s3_math || ''} onChange={e =&gt; onChange('s3_math', e.target.value)} onBlur={onBlur} className="w-32 p-2 border-2 border-orange-300 rounded-lg outline-none focus:border-orange-500 text-center font-bold text-lg" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="ml-3 text-gray-600 font-bold"&gt;kg&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">function FinishScreen() {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="bg-white p-12 rounded-3xl shadow-xl text-center animate-fade-in-up border-4 border-yellow-200 relative overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-400 via-yellow-400 to-green-400"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;Award size={80} className="mx-auto text-yellow-500 mb-6 drop-shadow-md" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;h1 className="text-4xl font-black text-gray-800 mb-4 tracking-tight"&gt;XUẤT SẮC!&lt;/h1&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;p className="text-xl text-gray-600"&gt;Em đã hoàn thành xuất sắc tất cả các chặng của Bài 21: Nhóm Halogen.&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;p className="mt-4 text-gray-500"&gt;Giáo viên đã nhận được kết quả làm bài của em.&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p2"><br></p>
+<p class="p1">// --- TEACHER DASHBOARD COMPONENT ---</p>
+<p class="p1">function TeacherDashboard({ user, onLogout }) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [students, setStudents] = useState([]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [selectedStudent, setSelectedStudent] = useState(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const studentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'students');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const unsubscribe = onSnapshot(studentsRef, (snapshot) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const data = snapshot.docs.map(doc =&gt; ({ id: doc.id, ...doc.data() }));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>// Sort: Completed first, then by stage desc, then warnings desc</p>
+<p class="p1"><span class="Apple-converted-space">      </span>data.sort((a, b) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if(a.isComplete !== b.isComplete) return b.isComplete ? 1 : -1;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if(a.stage !== b.stage) return b.stage - a.stage;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return b.warnings - a.warnings;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setStudents(data);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}, (error) =&gt; console.error("Error fetching students:", error));</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; unsubscribe();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, []);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const stats = {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>total: students.length,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>active: students.filter(s =&gt; !s.isComplete).length,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>s1: students.filter(s =&gt; s.stage &gt; 1 || s.isComplete).length,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>s2: students.filter(s =&gt; s.stage &gt; 2 || s.isComplete).length,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>s3: students.filter(s =&gt; s.isComplete).length,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Logic to check correctness of an answer compared to constants</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const checkCorrectness = (studentVal, correctVal, type = 'text') =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!studentVal) return false;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (type === 'array') {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>// compare JSON strings for array</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return JSON.stringify(studentVal) === JSON.stringify(correctVal);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (type === 'includes') {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>// check if any word from correctVal array is in student text</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const lowerStudent = studentVal.toLowerCase();</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return correctVal.some(word =&gt; lowerStudent.includes(word.toLowerCase()));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>// simple text compare</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return studentVal.toString().trim().toLowerCase() === correctVal.toString().trim().toLowerCase();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Evaluate a whole stage for a student</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const evaluateStage = (stageNum, ans) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!ans) return { wrongKeys: [] };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const wrongKeys = [];</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (stageNum === 1) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s1_sort, CORRECT_ANSWERS.s1_sort1, 'array')) wrongKeys.push('s1_sort');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s1_phenomenon, CORRECT_ANSWERS.s1_phenomenon, 'includes')) wrongKeys.push('s1_phenomenon');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s1_eq1_p, CORRECT_ANSWERS.s1_eq1_p)) wrongKeys.push('s1_eq1_p');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s1_conclusion, CORRECT_ANSWERS.s1_conclusion)) wrongKeys.push('s1_conclusion');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>// Thêm các check chi tiết nếu cần, ở đây check mẫu vài field chính</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (stageNum === 2) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s2_trend1, CORRECT_ANSWERS.s2_trend1)) wrongKeys.push('s2_trend1');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s2_matchF2_phen, CORRECT_ANSWERS.s2_matchF2_phen)) wrongKeys.push('s2_matchF2_phen');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!checkCorrectness(ans.s2_conclusion2, CORRECT_ANSWERS.s2_conclusion2)) wrongKeys.push('s2_conclusion2');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (stageNum === 3) {</p>
+<p class="p1"><span class="Apple-converted-space">       </span>if (!checkCorrectness(ans.s3_sort, CORRECT_ANSWERS.s3_sort1, 'array')) wrongKeys.push('s3_sort');</p>
+<p class="p1"><span class="Apple-converted-space">       </span>if (!checkCorrectness(ans.s3_math, CORRECT_ANSWERS.s3_math)) wrongKeys.push('s3_math');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>return { wrongKeys, hasErrors: wrongKeys.length &gt; 0 };</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen bg-gray-100 flex flex-col"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;header className="bg-purple-800 text-white shadow-md p-4 flex justify-between items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex items-center space-x-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;Users size={24} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h1 className="text-xl font-bold"&gt;Dashboard Giáo Viên - Nhóm Halogen&lt;/h1&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;button onClick={onLogout} className="flex items-center space-x-1 hover:text-purple-200 bg-purple-700 px-3 py-1 rounded"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;LogOut size={16} /&gt; &lt;span&gt;Thoát&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/header&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;main className="flex-1 p-6 max-w-7xl mx-auto w-full space-y-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* Thống kê */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="grid grid-cols-2 md:grid-cols-5 gap-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-sm text-gray-500"&gt;Tổng HS tham gia&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-3xl font-bold text-gray-800"&gt;{stats.total}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-yellow-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-sm text-gray-500"&gt;Đang làm bài&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-3xl font-bold text-gray-800"&gt;{stats.active}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-400"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-sm text-gray-500"&gt;Xong Chặng 1&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-3xl font-bold text-gray-800"&gt;{stats.s1}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-teal-400"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-sm text-gray-500"&gt;Xong Chặng 2&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-3xl font-bold text-gray-800"&gt;{stats.s2}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-purple-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-sm text-gray-500"&gt;Hoàn thành C3 (Finish)&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-3xl font-bold text-gray-800"&gt;{stats.s3}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* Bảng danh sách */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-white rounded-xl shadow-sm overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="overflow-x-auto"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;table className="min-w-full divide-y divide-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;thead className="bg-gray-50"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Học sinh&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Trạng thái&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Cảnh báo thoát màn&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Lỗi C1&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Lỗi C2&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Lỗi C3&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"&gt;Hành động&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/thead&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;tbody className="bg-white divide-y divide-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{students.map(student =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>const ev1 = evaluateStage(1, student.answers);</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>const ev2 = student.stage &gt; 1 ? evaluateStage(2, student.answers) : { hasErrors: false };</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>const ev3 = student.stage &gt; 2 ? evaluateStage(3, student.answers) : { hasErrors: false };</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;tr key={student.id} className="hover:bg-gray-50"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900"&gt;{student.name}&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{student.isComplete ?<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800"&gt;Hoàn thành&lt;/span&gt; :<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800"&gt;Đang C{student.stage}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{student.warnings &gt; 0 ? (</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;span className="inline-flex items-center text-red-600 font-bold bg-red-100 px-2 py-1 rounded"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                            </span>&lt;AlertTriangle size={14} className="mr-1"/&gt; {student.warnings} lần</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>) : &lt;span className="text-gray-400"&gt;-&lt;/span&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{ev1.hasErrors ? &lt;span className="text-red-500 font-bold"&gt;Có lỗi&lt;/span&gt; : (student.stage &gt; 1 ? &lt;CheckCircle2 className="mx-auto text-green-500" size={18}/&gt; : '-')}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{ev2.hasErrors ? &lt;span className="text-red-500 font-bold"&gt;Có lỗi&lt;/span&gt; : (student.stage &gt; 2 ? &lt;CheckCircle2 className="mx-auto text-green-500" size={18}/&gt; : '-')}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{ev3.hasErrors ? &lt;span className="text-red-500 font-bold"&gt;Có lỗi&lt;/span&gt; : (student.isComplete ? &lt;CheckCircle2 className="mx-auto text-green-500" size={18}/&gt; : '-')}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;td className="px-6 py-4 whitespace-nowrap text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                          </span>onClick={() =&gt; setSelectedStudent(student)}</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 px-3 py-1 rounded-md text-sm font-medium transition"</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;Eye size={16} className="inline mr-1" /&gt; Chi tiết</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{students.length === 0 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;tr&gt;&lt;td colSpan="7" className="text-center py-8 text-gray-500"&gt;Chưa có học sinh nào tham gia.&lt;/td&gt;&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/tbody&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/table&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* Modal Chi tiết */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{selectedStudent &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-2xl"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;h3 className="text-lg font-bold text-gray-800"&gt;Chi tiết bài làm: {selectedStudent.name}&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button onClick={() =&gt; setSelectedStudent(null)} className="text-gray-500 hover:text-red-500 font-bold text-xl"&gt;&amp;times;&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="p-6 overflow-y-auto flex-1 space-y-6"&gt;</p>
+<p class="p2"><span class="Apple-converted-space">                </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>{/* Xem nhanh một số đáp án chính để GV soi */}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;h4 className="font-bold text-blue-700 border-b pb-1 mb-2"&gt;Chặng 1: Halogen + Kim loại&lt;/h4&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;ul className="text-sm space-y-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;Dự đoán HT:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s1_phenomenon, CORRECT_ANSWERS.s1_phenomenon, 'includes') ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s1_phenomenon || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;SP Fe + Cl&lt;sub&gt;2&lt;/sub&gt;:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s1_eq1_p, CORRECT_ANSWERS.s1_eq1_p) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s1_eq1_p || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;Kết luận:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s1_conclusion, CORRECT_ANSWERS.s1_conclusion) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s1_conclusion || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/ul&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;h4 className="font-bold text-purple-700 border-b pb-1 mb-2"&gt;Chặng 2: Halogen + Hydrogen&lt;/h4&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;ul className="text-sm space-y-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;Xu hướng năng lượng:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s2_trend1, CORRECT_ANSWERS.s2_trend1) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s2_trend1 || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;F&lt;sub&gt;2&lt;/sub&gt; + H&lt;sub&gt;2&lt;/sub&gt;O HT:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s2_matchF2_phen, CORRECT_ANSWERS.s2_matchF2_phen) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s2_matchF2_phen || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;Phù hợp tính:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s2_conclusion2, CORRECT_ANSWERS.s2_conclusion2) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s2_conclusion2 || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/ul&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;h4 className="font-bold text-teal-700 border-b pb-1 mb-2"&gt;Chặng 3: Halogen + Nước&lt;/h4&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;ul className="text-sm space-y-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;SP Cl&lt;sub&gt;2&lt;/sub&gt; + H&lt;sub&gt;2&lt;/sub&gt;O:&lt;/span&gt;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;span className={!checkCorrectness(selectedStudent.answers?.s3_eq1_p1, CORRECT_ANSWERS.s3_eq1_p1) ? "text-red-500" : ""}&gt; {selectedStudent.answers?.s3_eq1_p1 || '(trống)'}&lt;/span&gt; và<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                       </span>&lt;span className={!checkCorrectness(selectedStudent.answers?.s3_eq1_p2, CORRECT_ANSWERS.s3_eq1_p2) ? "text-red-500" : ""}&gt; {selectedStudent.answers?.s3_eq1_p2 || '(trống)'}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;I&lt;sub&gt;2&lt;/sub&gt; + H&lt;sub&gt;2&lt;/sub&gt;O:&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s3_eq3_no, CORRECT_ANSWERS.s3_eq3_no) ? "text-red-500" : ""}&gt;{selectedStudent.answers?.s3_eq3_no || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;li&gt;&lt;span className="font-semibold text-gray-600"&gt;Bài tập Toán (đáp án 400):&lt;/span&gt; &lt;span className={!checkCorrectness(selectedStudent.answers?.s3_math, CORRECT_ANSWERS.s3_math) ? "text-red-500 font-bold text-base" : "text-green-600 font-bold text-base"}&gt;{selectedStudent.answers?.s3_math || '(trống)'}&lt;/span&gt;&lt;/li&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/ul&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="p-4 border-t bg-gray-50 rounded-b-2xl flex justify-end"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button onClick={() =&gt; setSelectedStudent(null)} className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 font-semibold"&gt;Đóng&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/main&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+</body>
+</html>
